@@ -12,9 +12,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.2.1
-      - run: unzip -o -q "$(ls epochoverlay-1.2*.zip | head -n1)" -d project
+      - name: Find the project
+        run: |
+          mkdir -p /tmp/all /tmp/project
+          n=0
+          while IFS= read -r z; do
+            n=$((n+1))
+            unzip -o -q "$z" -d "/tmp/all/$n" || echo "::warning::Could not open $z"
+          done < <(find . -iname '*.zip')
+          best=$( (grep -r --include=gradle.properties '^mod_version=' . /tmp/all || true) | sort -t= -k2 -V | tail -n1)
+          if [ -z "$best" ]; then
+            echo "::error::No mod project found. Files in repo: $(ls | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "::notice::Building version ${best#*=}"
+          cp -r "$(dirname "${best%%:*}")"/. /tmp/project/
       - name: Build
-        working-directory: project
+        working-directory: /tmp/project
         run: |
           set -o pipefail
           gradle build --stacktrace 2>&1 | tee build.log || {
@@ -25,4 +39,4 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: epochoverlay-jar
-          path: project/build/libs/*.jar
+          path: /tmp/project/build/libs/*.jar
