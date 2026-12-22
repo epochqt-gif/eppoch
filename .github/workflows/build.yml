@@ -12,20 +12,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.2.1
-      - name: Find the project
-        run: |
-          mkdir work project
-          find . -name '*.zip' -not -path './work/*' -exec unzip -o -q {} -d work \;
-          f=$(grep -rl --include=gradle.properties 'mod_version=1.1.0' . | head -n1)
-          cp -r "$(dirname "$f")"/. project/
+      - run: unzip -o -q "$(ls epochoverlay-1.2*.zip | head -n1)" -d project
       - name: Build
         working-directory: project
         run: |
           set -o pipefail
           gradle build --stacktrace 2>&1 | tee build.log || {
-            found=$(grep -E -A4 'error:|What went wrong' build.log | head -n 60 || true)
-            [ -n "$found" ] || found=$(tail -n 40 build.log)
-            msg=$(echo "$found" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            msg=$(grep -E -A4 'error:|What went wrong' build.log | head -n 60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=Build errors::$msg"
             exit 1
           }
